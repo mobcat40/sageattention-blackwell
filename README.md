@@ -162,9 +162,9 @@ Make sure `CUDA_HOME` in your build script points to the correct CUDA version di
 
 ## Why This Exists
 
-RTX 50-series (Blackwell, sm_120) requires PyTorch 2.11 nightly. No prebuilt SageAttention wheels exist for this combination. The official wheels are built against older PyTorch versions and fail with DLL load errors on 2.11.
+RTX 50-series (Blackwell, sm_120) requires PyTorch 2.11 nightly. The official SageAttention wheels are built against older PyTorch versions and fail with DLL load errors on 2.11.
 
-Additionally, NVFP4 model support in ComfyUI requires `comfy-kitchen`, which requires CUDA 13+. This creates a dependency chain that forces you to build SageAttention from source.
+Additionally, NVFP4 model support in ComfyUI requires `comfy-kitchen`, which requires CUDA 13+. This repo provides prebuilt wheels for both cu128 and cu130 configurations.
 
 ---
 
