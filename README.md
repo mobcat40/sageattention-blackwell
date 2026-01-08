@@ -7,7 +7,7 @@ Prebuilt wheel and build instructions for SageAttention 2.2.0 on Blackwell GPUs.
 | CUDA Version | PyTorch | Wheel Available | Notes |
 |--------------|---------|-----------------|-------|
 | cu128 (12.8) | 2.11.x | `sageattention-2.2.0+cu128.torch2.11-cp311-cp311-win_amd64.whl` | Included in this repo |
-| cu130 (13.x) | 2.11.x | Build from source | See instructions below |
+| cu130 (13.x) | 2.11.x | `sageattention-2.2.0+cu130.torch2.11-cp311-cp311-win_amd64.whl` | Included in this repo |
 
 **Why cu130?** ComfyUI's `comfy-kitchen` package (required for NVFP4/FP8 model support) requires CUDA 13+. If you want to run FP4-quantized models like `qwen_image_nvfp4.safetensors`, you need cu130.
 
@@ -27,9 +27,23 @@ path\to\venv\Scripts\python.exe -m pip install sageattention-2.2.0+cu128.torch2.
 
 ---
 
-## Building for cu130 (CUDA 13.x)
+## Quick Start - cu130 (prebuilt wheel)
 
-If you need `comfy-kitchen` for FP4/FP8 models, you must build from source.
+If you need FP4/FP8 model support with comfy-kitchen:
+
+```powershell
+# For venv installations:
+path\to\venv\Scripts\python.exe -m pip install sageattention-2.2.0+cu130.torch2.11-cp311-cp311-win_amd64.whl
+
+# For ComfyUI portable:
+.\python_embeded\python.exe -m pip install sageattention-2.2.0+cu130.torch2.11-cp311-cp311-win_amd64.whl
+```
+
+---
+
+## Building from Source (CUDA 13.x)
+
+If the prebuilt wheel doesn't work, you can build from source.
 
 ### Prerequisites
 
