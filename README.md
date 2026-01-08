@@ -1,36 +1,116 @@
 # SageAttention 2.2.0 for RTX 50-Series (Blackwell) + PyTorch 2.11 Nightly
 
-Prebuilt wheel for SageAttention 2.2.0 compiled against PyTorch 2.11 nightly with CUDA 12.8.
+Prebuilt wheel and build instructions for SageAttention 2.2.0 on Blackwell GPUs.
 
-**This is currently the only way to run SageAttention on RTX 5090/5080 with PyTorch 2.11.**
+## Compatibility Matrix
 
-## Quick Start (2 minutes)
+| CUDA Version | PyTorch | Wheel Available | Notes |
+|--------------|---------|-----------------|-------|
+| cu128 (12.8) | 2.11.x | `sageattention-2.2.0+cu128.torch2.11-cp311-cp311-win_amd64.whl` | Included in this repo |
+| cu130 (13.x) | 2.11.x | Build from source | See instructions below |
 
-### Step 1: Download the wheel
-Download `sageattention-2.2.0+cu128.torch2.11-cp311-cp311-win_amd64.whl` from this repo.
+**Why cu130?** ComfyUI's `comfy-kitchen` package (required for NVFP4/FP8 model support) requires CUDA 13+. If you want to run FP4-quantized models like `qwen_image_nvfp4.safetensors`, you need cu130.
 
-### Step 2: Install
+---
+
+## Quick Start - cu128 (prebuilt wheel)
+
+If you don't need FP4 model support:
+
 ```powershell
-# For ComfyUI portable/standalone:
-.\python_embeded\python.exe -m pip install sageattention-2.2.0+cu128.torch2.11-cp311-cp311-win_amd64.whl
-
 # For venv installations:
 path\to\venv\Scripts\python.exe -m pip install sageattention-2.2.0+cu128.torch2.11-cp311-cp311-win_amd64.whl
 
-# For conda/system Python:
-pip install sageattention-2.2.0+cu128.torch2.11-cp311-cp311-win_amd64.whl
+# For ComfyUI portable:
+.\python_embeded\python.exe -m pip install sageattention-2.2.0+cu128.torch2.11-cp311-cp311-win_amd64.whl
 ```
 
-### Step 3: Verify
+---
+
+## Building for cu130 (CUDA 13.x)
+
+If you need `comfy-kitchen` for FP4/FP8 models, you must build from source.
+
+### Prerequisites
+
+1. **CUDA Toolkit 13.x** - Download from [NVIDIA](https://developer.nvidia.com/cuda-downloads)
+2. **VS 2022 Build Tools** - CUDA 13 doesn't support VS 2025 yet
+3. **PyTorch 2.11 nightly cu130**:
+   ```powershell
+   pip install torch torchvision torchaudio --pre --index-url https://download.pytorch.org/whl/nightly/cu130
+   ```
+
+### Step 1: Patch PyTorch Header
+
+PyTorch 2.11 nightly has a bug that causes MSVC `C2872: 'std' ambiguous symbol` error.
+
+Edit `venv\Lib\site-packages\torch\include\torch\csrc\dynamo\compiled_autograd.h`
+
+Find lines ~1135-1136:
+```cpp
+    } else if constexpr (::std::is_same_v<T, ::std::string>) {
+      return at::StringType::get();
+```
+
+Comment them out:
+```cpp
+    // PATCHED: commented out to fix MSVC C2872 ambiguous symbol error
+    // } else if constexpr (::std::is_same_v<T, ::std::string>) {
+    //   return at::StringType::get();
+```
+
+### Step 2: Clone SageAttention
+
 ```powershell
-python -c "import sageattention; print('OK')"
+git clone https://github.com/thu-ml/SageAttention.git
 ```
 
-### Step 4: Use in ComfyUI
+### Step 3: Build
+
+Create `build_sage.bat`:
+```batch
+@echo off
+cd /d "%~dp0"
+
+REM Use VS 2022 Build Tools (not VS 2025)
+call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
+
+REM Set CUDA - change version as needed
+set CUDA_HOME=C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.1
+set PATH=%CUDA_HOME%\bin;%PATH%
+
+REM Fix for VC environment
+set DISTUTILS_USE_SDK=1
+
+REM Build SageAttention
+cd SageAttention
+D:\ComfyUI\venv\Scripts\python.exe -m pip install . --no-build-isolation
+
+pause
+```
+
+Run it from a regular command prompt (not admin).
+
+### Step 4: Install comfy-kitchen
+
+```powershell
+pip install comfy-kitchen
+```
+
+### Step 5: Verify
+
+```powershell
+python -c "import sageattention; print('SageAttention OK')"
+python -c "import comfy_kitchen; print('comfy_kitchen OK')"
+```
+
+---
+
+## Using in ComfyUI
 
 **Option A - Global (all workflows):**
 Add `--use-sage-attention` to your ComfyUI launch command.
-> ⚠️ Warning: This uses Triton backend which causes black output with some models (Qwen, Wan).
+> Warning: This uses Triton backend which causes black output with some models (Qwen, Wan).
 
 **Option B - Per-workflow (recommended):**
 1. Install [ComfyUI-KJNodes](https://github.com/kijai/ComfyUI-KJNodes)
@@ -38,89 +118,39 @@ Add `--use-sage-attention` to your ComfyUI launch command.
 3. Set backend to `sageattn_qk_int8_pv_fp16_cuda`
 4. Connect it before your sampler
 
-That's it! You should see ~35% faster generation.
-
----
-
-## Compatibility
-
-| Component | Required Version |
-|-----------|-----------------|
-| GPU | RTX 5090/5080/5070 (Blackwell, sm_120) |
-| PyTorch | 2.11.0.dev* + cu128 |
-| CUDA | 12.8 |
-| Python | 3.11 |
-| OS | Windows 10/11 (x64) |
-
-### How to check your versions
-```powershell
-python -c "import torch; print(f'PyTorch: {torch.__version__}')"
-python -c "import torch; print(f'CUDA: {torch.version.cuda}')"
-python --version
-```
-
-You need output like:
-```
-PyTorch: 2.11.0.dev20251217+cu128
-CUDA: 12.8
-Python 3.11.x
-```
-
-If your PyTorch is older (2.9, 2.10, etc.), this wheel won't work - use the [woct0rdho wheels](https://github.com/woct0rdho/SageAttention/releases) instead.
-
 ---
 
 ## Performance
 
-Tested on RTX 5090 Laptop (24GB) with Qwen Image Edit 2511:
+Tested on RTX 5090 Laptop (24GB):
 
 | Metric | Without SageAttention | With SageAttention |
 |--------|----------------------|-------------------|
-| Time per iteration | ~22s | ~14s |
-| 40 steps total | ~14m 30s | ~9.5 min |
-| **Speedup** | - | **~35%** |
+| Speedup | - | **~35%** |
 
 ---
 
 ## Troubleshooting
 
 ### "DLL load failed" error
-You're probably on a different PyTorch version. Check with:
-```powershell
-python -c "import torch; print(torch.__version__)"
-```
-This wheel requires PyTorch 2.11.x. For older versions, use [woct0rdho wheels](https://github.com/woct0rdho/SageAttention/releases).
+The wheel/build must match your exact PyTorch + CUDA version. A cu128 wheel won't work on cu130 PyTorch and vice versa.
 
 ### Black/corrupted output with Qwen or Wan models
-Don't use `--use-sage-attention` flag. Instead:
-1. Remove the flag from your launch command
-2. Use KJNodes "Patch Sage Attention" node
-3. Set backend to `sageattn_qk_int8_pv_fp16_cuda` (CUDA, not Triton)
+Don't use `--use-sage-attention` flag. Use KJNodes "Patch Sage Attention" node with `sageattn_qk_int8_pv_fp16_cuda` backend instead.
 
-### "No module named 'sageattention'"
-You installed to the wrong Python. Make sure you're using the same Python that ComfyUI uses:
-```powershell
-# Find which Python ComfyUI uses, then install to that one
-.\python_embeded\python.exe -m pip install <wheel>
-```
+### MSVC "ambiguous symbol 'std'" during build
+Apply the PyTorch header patch described above.
 
-### Want to build from source instead?
-See [BUILD_STORY.md](BUILD_STORY.md) for full instructions. You'll need:
-- VS 2022 Build Tools
-- CUDA Toolkit 12.8
-- PyTorch header patch (documented in BUILD_STORY.md)
+### nvcc not found during build
+Make sure `CUDA_HOME` in your build script points to the correct CUDA version directory.
 
 ---
 
-## Why This Wheel Exists
+## Why This Exists
 
-| What people try | What happens |
-|----------------|--------------|
-| `pip install sageattention` | Installs 1.0.6, causes black output |
-| woct0rdho wheel for torch2.9 | DLL load error on PyTorch 2.11 |
-| Build from source | MSVC "ambiguous symbol 'std'" error |
+RTX 50-series (Blackwell, sm_120) requires PyTorch 2.11 nightly. No prebuilt SageAttention wheels exist for this combination. The official wheels are built against older PyTorch versions and fail with DLL load errors on 2.11.
 
-RTX 50-series requires PyTorch 2.11 nightly for Blackwell (sm_120) support. No prebuilt wheel existed for this combination - until now.
+Additionally, NVFP4 model support in ComfyUI requires `comfy-kitchen`, which requires CUDA 13+. This creates a dependency chain that forces you to build SageAttention from source.
 
 ---
 
@@ -128,7 +158,6 @@ RTX 50-series requires PyTorch 2.11 nightly for Blackwell (sm_120) support. No p
 
 - [SageAttention](https://github.com/thu-ml/SageAttention) by THU-ML
 - [woct0rdho](https://github.com/woct0rdho/SageAttention) for Windows wheel builds
-- PyTorch header patch discovered while building for Blackwell
 
 ## License
 
