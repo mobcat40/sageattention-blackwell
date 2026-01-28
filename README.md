@@ -1,6 +1,9 @@
 # SageAttention 2.2.0 for RTX 50-Series (Blackwell) + PyTorch 2.11 Nightly
 
-Prebuilt wheel and build instructions for SageAttention 2.2.0 on Blackwell GPUs.
+Prebuilt wheels and build instructions for SageAttention 2.2.0 on Blackwell GPUs (sm_120).
+
+**Last updated**: January 28, 2026
+**Built against**: PyTorch 2.11.0.dev20260127
 
 ## Compatibility Matrix
 
@@ -147,7 +150,9 @@ Tested on RTX 5090 Laptop (24GB):
 ## Troubleshooting
 
 ### "DLL load failed" error
-The wheel/build must match your exact PyTorch + CUDA version. A cu128 wheel won't work on cu130 PyTorch and vice versa.
+The wheel must match your exact PyTorch nightly version. These wheels were built against `2.11.0.dev20260127`. If you're on a different nightly date, you'll need to rebuild from source (see instructions above).
+
+A cu128 wheel won't work on cu130 PyTorch and vice versa.
 
 ### Black/corrupted output with Qwen or Wan models
 Don't use `--use-sage-attention` flag. Use KJNodes "Patch Sage Attention" node with `sageattn_qk_int8_pv_fp16_cuda` backend instead.

@@ -209,3 +209,15 @@ NVFP4 models (qwen_image_nvfp4.safetensors)
 RTX 50-series (Blackwell) users are stuck on PyTorch 2.11 nightly because it's the only version with sm_120 support. The ecosystem hasn't caught up - wheel builders are still targeting older PyTorch versions.
 
 If you want both SageAttention (35% speedup) and NVFP4 models (60% memory savings), you have no choice but to build from source.
+
+---
+
+## Update: January 28, 2026
+
+### PyTorch Nightly ABI Changes
+
+Updated wheels from `2.11.0.dev20260108` to `2.11.0.dev20260127`. The previous wheels failed with "DLL load failed" on the newer nightly due to ABI changes.
+
+**Key insight**: PyTorch nightly builds change frequently and break binary compatibility. Users on different nightly dates will likely need to rebuild from source.
+
+The header patch (commenting out the `std::string` branch in `compiled_autograd.h`) is still required - line number moved from 1135 to 1143 in the newer PyTorch.
